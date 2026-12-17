@@ -1,0 +1,44 @@
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local editor settings and temporary files
+.idea/
+.codex/
+.vscode/
+*.swp
+*~
+
+# Local configuration and signing keys
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+
+# Logs and build output
+*.log
+/build/
+/dist/
+
+# Local app packages
+*.apk
+*.apks
+*.aab
+*.ipa
+
+.tools/
+.gradle/
+.kotlin/
+build/
+*.dex
+*.p12
+*.pem
+*.pk8
+*.key
+*.xapk
+*.apkm
+*.idsig
+local.properties
+
