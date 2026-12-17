@@ -73,11 +73,11 @@ class InstagramTest {
         }
     }
 
-    /** Optional local regression. Re-open signed bytes independently of the writer. */
+    /** Historical 0.1.1 selection, including startup, viewer, paging and Home. */
     @Test fun signedInstagram() {
         val root = System.getenv("MININSTA_REGRESSION") ?: ""
         assumeTrue(root.isNotEmpty())
-        val original = File(".tools/ig/base.apk")
+        val original = File(System.getenv("MININSTA_ORIGINAL") ?: ".tools/ig/base.apk")
         val output = File(root, "base.apk")
         assertTrue(original.isFile && output.isFile)
         assertEquals("com.instagram.android", Apk.read(original).pkg)
@@ -90,7 +90,11 @@ class InstagramTest {
                 val changed = before.entries().asSequence().filter {
                     it.name.endsWith(".dex") && it.crc != after.getEntry(it.name).crc
                 }.toList()
-                assertEquals(4, changed.size)
+                assertEquals(setOf("classes.dex", "classes2.dex", "classes5.dex"), changed.map { it.name }.toSet())
+                // This combination must keep the original Explore parser AND grid constructor.
+                val grid = "classes6.dex"
+                assertContentEquals(before.getInputStream(before.getEntry(grid)).use { it.readBytes() },
+                    after.getInputStream(after.getEntry(grid)).use { it.readBytes() })
                 for (entry in changed) {
                     fun read(zip: ZipFile) = DexBackedDexFile(null, zip.getInputStream(zip.getEntry(entry.name)).use { it.readBytes() })
                     val a = read(before)
@@ -150,7 +154,7 @@ class InstagramTest {
         }
         assertEquals(5, disabled)
         assertEquals(2, lists)
-        assertEquals(2, guards)
+        assertEquals(1, guards)
         assertEquals(1, pager)
     }
 }

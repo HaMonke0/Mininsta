@@ -63,12 +63,7 @@ class EngineTest {
     }
 
     @Test fun dependencies() {
-        val dependent = object : Patch {
-            override val id = "dependent"
-            override val description = "test"
-            override val dependencies = listOf(Fixture.id)
-            override fun prepare(apk: Apk) = Fixture.prepare(apk)
-        }
+        val dependent = Preset("dependent", "test", Fixture.compatibility, listOf(Fixture.id))
         assertEquals(listOf(Fixture,dependent),order(listOf(dependent,Fixture),listOf(dependent.id)))
         assertFails { order(listOf(dependent),listOf(dependent.id)) }
         assertFails { order(listOf(Fixture,Fixture),listOf(Fixture.id)) }

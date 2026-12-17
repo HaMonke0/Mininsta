@@ -31,18 +31,24 @@ internal fun Candidate.enumValue(token: String): FieldReference {
     }
 }
 
-internal fun navigation(candidates: List<Candidate>, edits: Rewrite) {
+private data class TabTargets(val enum: Candidate, val clips: FieldReference, val defaults: Candidate)
+
+private fun tabTargets(candidates: List<Candidate>): TabTargets {
     val enum = candidates.unique("Clips tab enum") {
         method.name == "<clinit>" && owner.superclass == "Ljava/lang/Enum;" &&
             strings.containsAll(listOf("CLIPS", "clips_viewer_clips_tab", "fragment_clips", "PROFILE"))
     }
     val clips = enum.enumValue("CLIPS")
-    val home = enum.enumValue("FEED")
     val defaults = candidates.unique("Default tabs") {
         method.returnType == LIST && params().isEmpty() && code.any { it.ref() == clips } &&
             calls.any { it.definingClass == "Ljava/util/Arrays;" && it.name == "asList" } &&
             code.any { it.opcode == Opcode.FILLED_NEW_ARRAY_RANGE }
     }
+    return TabTargets(enum, clips, defaults)
+}
+
+internal fun navigation(candidates: List<Candidate>, edits: Rewrite) {
+    val (_, clips, defaults) = tabTargets(candidates)
     val array = defaults.code.single { it.opcode == Opcode.FILLED_NEW_ARRAY_RANGE } as RegisterRangeInstruction
     val loads = defaults.code.takeWhile { it.opcode == Opcode.SGET_OBJECT }
     require(array.startRegister == 0 && array.registerCount == loads.size && loads.size >= 4)
@@ -76,13 +82,22 @@ internal fun navigation(candidates: List<Candidate>, edits: Rewrite) {
     edit.addInstruction(contains, BuilderInstruction21c(Opcode.SGET_OBJECT, scratch, clips))
     edit.addInstruction(contains + 1, BuilderInstruction22t(Opcode.IF_EQ, item, scratch, nullCheck.target))
     edits.replace(dynamic, edit)
+}
+
+/** Resolve the tab list owner for identity only. Leave both lists untouched. */
+internal fun startup(candidates: List<Candidate>, edits: Rewrite) {
+    val (enum, clips, defaults) = tabTargets(candidates)
+    val home = enum.enumValue("FEED")
     val startup = candidates.unique("Startup tab fallback") {
         owner.type == defaults.owner.type && params() == listOf(SESSION) && method.returnType == clips.type &&
             code.count { it.opcode == Opcode.RETURN_OBJECT } == 2 && code.any { it.ref() == clips }
     }
     val fallback = startup.mutable()
     val index = startup.code.indices.single { startup.code[it].ref() == clips }
-    require(startup.code[index].opcode == Opcode.SGET_OBJECT)
+    require(startup.code[index].opcode == Opcode.SGET_OBJECT &&
+        startup.code[index + 1].opcode == Opcode.RETURN_OBJECT &&
+        (startup.code[index] as OneRegisterInstruction).registerA ==
+        (startup.code[index + 1] as OneRegisterInstruction).registerA)
     fallback.replaceInstruction(index, BuilderInstruction21c(Opcode.SGET_OBJECT,
         (startup.code[index] as OneRegisterInstruction).registerA, home))
     edits.replace(startup, fallback)

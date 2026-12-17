@@ -23,7 +23,10 @@ private fun Candidate.parsed(name: String): FieldReference {
     return block.single { it.opcode == Opcode.IPUT_OBJECT }.ref() as FieldReference
 }
 
-internal fun feed(candidates: List<Candidate>, edits: Rewrite) {
+private data class MediaFields(val media: FieldReference, val unit: FieldReference,
+                               val data: FieldReference, val product: FieldReference)
+
+private fun mediaFields(candidates: List<Candidate>): MediaFields {
     val serializer = candidates.unique("Home item serializer") {
         method.returnType == "V" && params().size == 2 && "media_or_ad" in strings && "clips_netego" in strings
     }
@@ -44,11 +47,20 @@ internal fun feed(candidates: List<Candidate>, edits: Rewrite) {
             strings.containsAll(listOf("CLIPS", "clips", "FEED", "feed", "STORY", "carousel_container"))
     }
     require(product.key("clips") + 1 == product.key("CLIPS"))
+    return MediaFields(media, unit, data, dict)
+}
+
+internal fun homeFeed(candidates: List<Candidate>, edits: Rewrite) {
+    val (media, unit, data, dict) = mediaFields(candidates)
     val home = candidates.unique("Home feed parser") {
         method.name == "unsafeParseFromJson" && strings.containsAll(listOf("feed_items", "more_available",
             "next_max_id", "pull_to_refresh_window_ms")) && calls.any { it.returnType == media.definingClass }
     }
-    guardList(home, "feed_items", unit, listOf(media), data, dict, edits)
+    guardHome(home, unit, media, data, dict, edits)
+}
+
+internal fun exploreFeed(candidates: List<Candidate>, edits: Rewrite) {
+    val (_, _, data, dict) = mediaFields(candidates)
     val grid = candidates.unique("Discovery grid parser") {
         method.name == "unsafeParseFromJson" && strings.containsAll(listOf("medias", "one_by_two_item", "fill_items", "nested_sections"))
     }
@@ -56,18 +68,21 @@ internal fun feed(candidates: List<Candidate>, edits: Rewrite) {
         method.name == "unsafeParseFromJson" && strings.containsAll(listOf("media_or_ad", "account_recs_3up", "clips", "media")) &&
             grid.references.filterIsInstance<FieldReference>().any { it.type == owner.type }
     }
-    guardList(grid, "medias", tile.parsed("clips"), listOf(tile.parsed("media"), tile.parsed("media_or_ad")), data, dict, edits)
+    val medias = grid.parsed("medias")
+    require(medias.type == LIST)
+    guardExplore(grid, medias, tile.parsed("clips"), listOf(tile.parsed("media"), tile.parsed("media_or_ad")),
+        data, dict, edits)
 }
 
-/** Reuse the parser's skip-null edge before add(). The item stays in v0 and the loop
- * overwrites v1 before reading it again. The reviewed instance parsers never read this. */
-private fun guardList(parser: Candidate, key: String, unit: FieldReference, media: List<FieldReference>,
+/** Only Home accepts item-level filtering. v0 remains the item, v1 is overwritten
+ * by the loop and the reviewed instance parser never reads its receiver. */
+private fun guardHome(parser: Candidate, unit: FieldReference, media: FieldReference,
                       data: FieldReference, product: FieldReference, edits: Rewrite) {
-    require(media.all { it.definingClass == unit.definingClass && it.type == data.definingClass })
+    require(media.definingClass == unit.definingClass && media.type == data.definingClass)
     val body = parser.mutable()
     val scratch = body.registerCount - 2
     require(scratch in 4..5 && parser.params().size == 1 && parser.method.accessFlags and 8 == 0)
-    val start = parser.key(key)
+    val start = parser.key("feed_items")
     val index = (start + 1 until parser.code.size).first { (parser.code[it].ref() as? MethodReference)?.name == "add" }
     val add = parser.code[index] as FiveRegisterInstruction
     val skip = body.instructions[index - 1] as BuilderInstruction21t
@@ -80,22 +95,15 @@ private fun guardList(parser: Candidate, key: String, unit: FieldReference, medi
         com.android.tools.smali.dexlib2.immutable.reference.ImmutableTypeReference(unit.definingClass)))
     checks.add(BuilderInstruction22c(Opcode.IGET_OBJECT, 1, 0, unit))
     checks.add(BuilderInstruction21t(Opcode.IF_NEZ, 1, skip.target))
-    val prefix = checks.toList()
-    for (field in media.asReversed()) {
-        val prior = body.newLabelForIndex(index)
-        checks.clear()
-        checks.add(BuilderInstruction22c(Opcode.IGET_OBJECT, 1, 0, field))
-        val next = prior
-        checks.add(BuilderInstruction21t(Opcode.IF_EQZ, 1, next))
-        checks.add(BuilderInstruction22c(Opcode.IGET_OBJECT, 1, 1, data))
-        checks.add(BuilderInstruction21t(Opcode.IF_EQZ, 1, keep))
-        checks.add(BuilderInstruction22c(Opcode.IGET_OBJECT, 1, 1, product))
-        checks.add(BuilderInstruction31c(Opcode.CONST_STRING_JUMBO, scratch, ImmutableStringReference("clips")))
-        checks.add(BuilderInstruction35c(Opcode.INVOKE_VIRTUAL, 2, scratch, 1, 0, 0, 0, equals))
-        checks.add(BuilderInstruction11x(Opcode.MOVE_RESULT, 1))
-        checks.add(BuilderInstruction21t(Opcode.IF_NEZ, 1, skip.target))
-        checks.forEachIndexed { offset, op -> body.addInstruction(index + offset, op) }
-    }
-    prefix.forEachIndexed { offset, op -> body.addInstruction(index + offset, op) }
+    checks.add(BuilderInstruction22c(Opcode.IGET_OBJECT, 1, 0, media))
+    checks.add(BuilderInstruction21t(Opcode.IF_EQZ, 1, keep))
+    checks.add(BuilderInstruction22c(Opcode.IGET_OBJECT, 1, 1, data))
+    checks.add(BuilderInstruction21t(Opcode.IF_EQZ, 1, keep))
+    checks.add(BuilderInstruction22c(Opcode.IGET_OBJECT, 1, 1, product))
+    checks.add(BuilderInstruction31c(Opcode.CONST_STRING_JUMBO, scratch, ImmutableStringReference("clips")))
+    checks.add(BuilderInstruction35c(Opcode.INVOKE_VIRTUAL, 2, scratch, 1, 0, 0, 0, equals))
+    checks.add(BuilderInstruction11x(Opcode.MOVE_RESULT, 1))
+    checks.add(BuilderInstruction21t(Opcode.IF_NEZ, 1, skip.target))
+    checks.forEachIndexed { offset, op -> body.addInstruction(index + offset, op) }
     edits.replace(parser, body)
 }

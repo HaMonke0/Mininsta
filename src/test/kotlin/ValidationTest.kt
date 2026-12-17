@@ -42,12 +42,7 @@ class ValidationTest {
     }
 
     @Test fun dependencyCycle() {
-        val cycle = object : Patch {
-            override val id = "cycle"
-            override val dependencies = listOf(id)
-            override val description = "invalid"
-            override fun prepare(apk: Apk) = error("should never execute")
-        }
+        val cycle = Preset("cycle", "invalid", Fixture.compatibility, listOf("cycle"))
         assertFailsWith<IllegalArgumentException> { order(listOf(cycle), listOf(cycle.id)) }
     }
 

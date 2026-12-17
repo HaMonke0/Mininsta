@@ -21,7 +21,16 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 $env:MININSTA_OPTS = "-Xmx1400m"
 ```
 
-For optional local integration testing put a private copy of the original base.apk under .tools/ig/ and set MININSTA_REGRESSION to the signed output directory. Run gradlew.bat test installDist. InstagramTest checks launcher bodies, counts changed lists, inspects branch targets and simulates decisions in the actual rewritten parser instructions. Without this variable the real regression is skipped. Use the CLI verify command separately for signatures and alignment.
+For local integration testing set the following environment variables to absolute paths. Leave any unavailable private inputs unset. The corresponding tests skip. Run gradlew.bat test installDist and use CLI verify separately for signatures and alignment.
+
+| Variable | Local input |
+| --- | --- |
+| `MININSTA_ORIGINAL` | Authorized, unmodified 459 base.apk for the method selection matrix |
+| `MININSTA_TAB_REGRESSION` | Signed directory for `--enable remove-reels` |
+| `MININSTA_REGRESSION` | Signed 0.1.1 directory with navigation, startup, viewer, Home and paging |
+| `MININSTA_EXPLORE_REGRESSION` | Signed all-module directory with the section guard, equivalent to `--enable block-reels` |
+
+CatalogTest checks selection, metadata, unsupported builds and conflicts without private inputs. ModuleIntegrationTest checks all 63 nonempty combinations against independently recorded method names, emits single modules and compares the personal output with the original. It also checks reproducibility against the two earlier signed configurations. InstagramTest checks launcher bodies, changed lists, Home branch targets and the original classes6.dex for the 0.1.1 combination. ExploreTest interprets the emitted guard against synthetic empty, all-Clips, mixed and ordinary sections. These local checks cannot establish whether the Android UI is stable.
 
 On an isolated test device with no existing Instagram installation, select the appropriate density package for the device and install it together with base.apk using adb install-multiple. For example, on an xxhdpi device use `adb install-multiple MinInsta-459-reels/base.apk MinInsta-459-reels/split_config.xxhdpi.apk`. Do not uninstall a user's app to make room. See [the device checklist](instagram-459.md).
 

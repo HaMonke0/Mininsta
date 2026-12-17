@@ -3,16 +3,12 @@ package mininsta
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 
-object RemoveReels : Patch {
-    override val id = "remove-reels"
-    override val description = "Experimental Instagram Clips navigation, viewer and feed guards"
+/** Read the approved base once. Every selection stages changes against the same original methods. */
+internal class InstagramIndex(apk: Apk) {
+    private val candidates = mutableListOf<Candidate>()
 
-    override fun prepare(apk: Apk): () -> Map<String, ByteArray> {
-        require(apk.pkg == "com.instagram.android") { "Requires Instagram for Android" }
-        require(apk.hash == "93d2332d371c223c2278c681afa9cb77a553859a9e62c8c323ad0dc6603b7f12") {
-            "Unreviewed base APK. Revalidate parser and register layouts before enabling this build."
-        }
-        val candidates = mutableListOf<Candidate>()
+    init {
+        require(instagram459.supports(apk)) { "Unreviewed Instagram base" }
         val anchors = setOf("clips_viewer_clips_tab", "launchClipsViewer", "launchClipsViewerModal",
             "launchClipsViewerForResult", "launchClipsViewerAsModal", "one_by_two_item", "feed_items",
             "clips_netego", "XDTMediaDict", "product_type", "account_recs_3up", "CLIPS")
@@ -38,11 +34,12 @@ object RemoveReels : Patch {
                 if (match) candidates.add(Candidate(name, owner, method, dex))
             }
         }
+    }
+
+    fun plan(parts: List<ReelsPart>): Rewrite {
+        require(parts.isNotEmpty())
         val edits = Rewrite()
-        navigation(candidates, edits)
-        viewer(candidates, edits)
-        feed(candidates, edits)
-        paging(candidates, edits)
-        return { edits.emit() }
+        for (part in parts) part.stage(candidates, edits)
+        return edits
     }
 }

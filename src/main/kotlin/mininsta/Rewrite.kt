@@ -13,10 +13,12 @@ class Rewrite {
     private val sources = mutableMapOf<String, DexFile>()
     private val edits = mutableMapOf<String, MutableMap<Method, MethodImplementation>>()
 
+    internal fun targets() = edits.mapValues { (_, methods) -> methods.keys.map { it.toString() }.toSet() }
+
     fun replace(target: Candidate, body: MethodImplementation) {
         sources[target.dex] = target.source
         val changes = edits.getOrPut(target.dex) { mutableMapOf() }
-        check(changes.put(target.method, body) == null) { "Conflicting method edits" }
+        check(changes.putIfAbsent(target.method, body) == null) { "Conflicting edits to ${target.method}" }
     }
 
     /** Only for a verified void launcher. Drop old handlers and debug addresses with the old body. */

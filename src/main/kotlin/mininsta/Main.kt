@@ -1,52 +1,7 @@
 package mininsta
 
 import java.io.File
-import java.nio.file.Files
 import kotlin.system.exitProcess
-
-val patches = listOf(Fixture,RemoveReels)
-
-fun verify(file: File): Apk {
-    tool("apksigner","verify","--verbose",file.absolutePath)
-    tool("zipalign","-c","-P","16","4",file.absolutePath)
-    val apk = Apk.read(file)
-    apk.scan { _, dex ->
-        for (cls in dex.classes) for (method in cls.methods)
-            method.implementation?.instructions?.forEach { it.opcode }
-    }
-    println("Signature, alignment and DEX scan passed")
-    return apk
-}
-
-fun publish(apk: Apk, changes: Map<String,ByteArray>, destination: File, key: File) {
-    val output = destination.absoluteFile
-    require(!output.exists() && output.extension == "apk") { "Choose a new .apk path" }
-    require(key.isFile && !System.getenv("MININSTA_PASSWORD").isNullOrEmpty()) {
-        "Set MININSTA_KEY and MININSTA_PASSWORD for signing"
-    }
-    val dir = Files.createTempDirectory(output.parentFile.toPath(),"mininsta-").toFile()
-    try {
-        val raw = File(dir,"raw.apk")
-        val aligned = File(dir,"aligned.apk")
-        val signed = File(dir,"signed.apk")
-        check(apk.file.sha() == apk.hash)
-        rebuild(apk.file,raw,changes)
-        tool("zipalign","-P","16","4",raw.path,aligned.path)
-        tool("apksigner","sign","--ks",key.absolutePath,"--ks-pass","env:MININSTA_PASSWORD",
-            "--out",signed.path,aligned.path)
-        val result = verify(signed)
-        check(result.metadata == apk.metadata) { "Package metadata changed" }
-        checkPreserved(apk.file, signed, changes.keys)
-        check(apk.file.sha() == apk.hash) { "Input changed during patching" }
-        java.util.zip.ZipFile(signed).use { zip ->
-            for ((name,data) in changes) check(zip.getInputStream(zip.getEntry(name)).use {
-                it.readBytes().contentEquals(data)
-            })
-        }
-        Files.move(signed.toPath(),output.toPath())
-        println("Saved $output SHA256 ${result.hash}")
-    } finally { dir.deleteRecursively() }
-}
 
 fun runCli(args: List<String>) {
     if (args.isEmpty() || args.first() == "--help") {
@@ -57,12 +12,19 @@ check validates compatibility. Dry runs also construct changes in memory.
 Use --verbose with inspect to enumerate resources and native libraries.
 Use --json for line-delimited JSON diagnostics.
 Example: mininsta patch input.apk --enable fixture-label --output patched.apk
-For Instagram 459.1 use the original .apkm and specify a new output directory.""")
+For Instagram 459.1 use the original .apkm and specify a new output directory.
+--enable remove-reels hides only the dedicated tab. --enable block-reels selects all six modules.
+Combine individual IDs with repeated --enable, e.g. --enable reels-navigation --enable reels-startup.
+Legacy exact selection: --enable remove-reels --reels navigation,startup,viewer,home,explore,paging""")
         return
     }
     if (args.first() == "list-patches") {
         require(args.size == 1) { "Unexpected list-patches arguments" }
-        patches.forEach { println("${it.id}  ${it.description}") }
+        for (patch in PatchCatalog.patches) {
+            val status = if (patch.experimental) "experimental" else "verified"
+            println("${patch.id}  [$status] ${patch.description}")
+            println("  dependencies=${patch.dependencies} conflicts=${patch.conflicts} ${patch.compatibility}")
+        }
         return
     }
     val command = args.first()
@@ -99,6 +61,7 @@ private fun process(args: List<String>, file: File, base: File, splits: List<Fil
     var dry = false
     var output = File(file.parentFile,file.nameWithoutExtension + if (splits.isEmpty()) "-mininsta.apk" else "-mininsta")
     val enabled = mutableListOf<String>()
+    var reels: List<String>? = null
     val options = args.drop(2).iterator()
     fun value(flag: String): String {
         require(options.hasNext()) { "Missing value for $flag" }
@@ -106,22 +69,20 @@ private fun process(args: List<String>, file: File, base: File, splits: List<Fil
     }
     while (options.hasNext()) when (val flag = options.next()) {
         "--enable" -> enabled.add(value(flag))
+        "--reels" -> {
+            require(reels == null) { "Specify --reels once" }
+            reels = value(flag).split(',').map { "reels-$it" }
+        }
         "--dry-run" -> { require(command == "patch" && !dry) { "Unexpected $flag" }; dry = true }
         "--output" -> { require(command == "patch") { "Unexpected $flag" }; output = File(value(flag)) }
         else -> throw IllegalArgumentException("Unknown option $flag")
     }
     if (enabled.isEmpty() && command == "check") enabled.add(if (apk.pkg == "org.mininsta.fixture") Fixture.id else RemoveReels.id)
-    require(enabled.isNotEmpty()) { "Specify --enable PATCH" }
-    val prepared = order(patches,enabled).map {
-        println("Checking ${it.id}")
-        it.id to it.prepare(apk)
-    }
+    require(reels == null || enabled == listOf(RemoveReels.id)) { "--reels requires remove-reels alone" }
+    val execute = PatchCatalog.prepare(apk, reels ?: enabled)
     if (command == "check") return
-    val changes = mutableMapOf<String,ByteArray>()
-    for ((id,execute) in prepared) {
-        for ((entry,data) in execute()) check(changes.put(entry,data) == null) { "Conflicting changes to $entry" }
-        println("$id prepared in memory")
-    }
+    val changes = execute()
+    println("Prepared ${changes.keys} in memory")
     if (!dry) publishSet(apk,splits,changes,output,File(System.getenv("MININSTA_KEY") ?: ""))
 }
 

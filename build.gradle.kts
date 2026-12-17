@@ -15,6 +15,7 @@ dependencies {
 application { mainClass.set("mininsta.MainKt") }
 kotlin { jvmToolchain(21) }
 tasks.test {
+    if (System.getenv("MININSTA_ORIGINAL") != null) maxHeapSize = "1536m"
     environment("MININSTA_KEY", file("build/fixture/test.p12"))
     environment("MININSTA_PASSWORD", UUID.randomUUID().toString())
     environment("MININSTA_EXTENSION", file("build/fixture/runtime/RuntimeLabel/classes.dex"))

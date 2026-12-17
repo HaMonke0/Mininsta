@@ -1,6 +1,6 @@
 # Mininsta
 
-MinInsta is a local Android APK patcher for reducing distractions while preserving social features. The independent Kotlin engine supports the project-owned fixture and an experimental remove-reels patch for one reviewed Instagram 459.1.0.56.68 base. Android runtime behavior is unverified.
+MinInsta is a local Android APK patcher for reducing distractions while preserving social features. The Kotlin engine supports the project fixture and six experimental Reels modules for one reviewed Instagram 459.1.0.56.68 base. See [compatibility and device evidence](docs/compatibility.md).
 
 ## Instagram APKM
 
@@ -10,11 +10,19 @@ Read [the evidence and limitations](docs/instagram-459.md) before use. Build the
 $archive = (Get-Item .\com.instagram.android_459*.apkm).FullName
 & $cli check $archive
 & $cli patch $archive --enable remove-reels --dry-run
-& $cli patch $archive --enable remove-reels --output MinInsta-459-reels
-& $cli verify MinInsta-459-reels
+& $cli patch $archive --enable remove-reels --output MinInsta-459-personal
+& $cli verify MinInsta-459-personal
 ```
 
-The output is a directory containing signed Android packages. Choose a new directory for each run. The APKMirror installer metadata is omitted. Never distribute any of these files. See [compatibility](docs/compatibility.md) before device testing.
+**The personal preset `remove-reels` now hides only the dedicated tab.** It leaves startup, playback, viewer swipes, Home and Explore untouched. The earlier 0.1.1 device check used a broader selection. The new tab-only build awaits phone testing.
+
+Use `list-patches` to see IDs, experimental status, dependencies, conflicts and build restrictions. Combine individual IDs with repeated `--enable` flags. For example, to hide the tab and separately opt into the Feed startup fallback, use the following dry run.
+
+```powershell
+& $cli patch $archive --enable reels-navigation --enable reels-startup --dry-run
+```
+
+`block-reels` selects all six interventions, including viewer interception. Coverage is limited to the reviewed paths. The old `--enable remove-reels --reels "navigation,viewer"` syntax still selects exactly the listed modules. See [the full selection table](docs/compatibility.md). Choose a fresh directory per build and always start from the original archive. Keep the same signing key. Never distribute the signed packages.
 
 ## Build and run
 
