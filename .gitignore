@@ -19,6 +19,9 @@ Desktop.ini
 
 # Logs and build output
 *.log
+crash.txt
+crash-*.txt
+logcat*.txt
 /build/
 /dist/
 
