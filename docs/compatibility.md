@@ -7,11 +7,27 @@
 | Same Instagram base, 0.1.1 default | Same package, version and signer | Original Explore DEX restored | Update, launch, resume and Explore grid passed a short check |
 | Same base, 0.1.1 opt-in Explore | Same allowlist | Section guard instead of parser edits | Experimental, pending device test |
 | Same base, tab-only preset | Same allowlist and signer | Two tab list edits in classes2.dex | Experimental. Runtime unverified |
+| Same base, 0.3.0-alpha | Four opt-in Home modules | Combined signed set passes local checks | Android behavior unverified |
 | Other Instagram builds | No samples | Rejected until reviewed | Untested |
 
 The tests verify a call from the rewritten getter to the injected string provider and inspect the provider literal. They also check an optional guard's branch destination. They do not prove installation, ART verification or the rendered text. The standalone CLI smoke test used a distinct local key. Re-signing produces a different identity. No compatibility with Instagram signing-dependent features is claimed.
 
 Standalone APKs and APKM archives containing a base and density-only configuration splits are in scope. Other archive formats, code splits, missing primary DEX files, numbering gaps and oversized DEX entries are unsupported. Supply the complete APKM for this Instagram build. No resource editing or automatic installation is implemented.
+
+## 0.3.0-alpha Home selections
+
+| ID | Effect on the reviewed paths |
+| --- | --- |
+| `following-only` | Select Following at Home initialization and main switcher restore. Supply its native source for standalone requests without a selection. No item removal |
+| `remove-suggested-posts` | Skip known recommendation sources with a feed, multipost or carousel product |
+| `remove-suggested-accounts` | Skip suggested users, top accounts, businesses and producer units and the optional response-level suggested users field |
+| `remove-suggested-reels` | Skip Home Clips units marked as recommendations and recommended media with product `clips`. Leave viewer entry points and paging alone |
+
+All four are independent. Using `reels-home` as well retains its broader filtering, including followed Clips. `block-reels` also intercepts intentional playback. Use the tab-only preset for a hidden tab with ordinary playback.
+
+A selected native feed still depends on Instagram's available pages and server responses. The For You-only configuration, alternate Homecoming routes, explicit subpages such as Favorites, stale cached items and later client insertions can differ. The filters leave unknown media metadata alone. They do not determine follow status from an account list.
+
+On a test device, switch to For You and restart, then check process restoration, Home reselection, pull-to-refresh, pagination and back navigation. Verify followed photos, carousels, videos and Reels, Stories and DM access, intentional profile and shared Reel playback, search and Explore. Exercise a page containing only suggestions. Compare each filter alone and the combination with tab removal. Record results without account content.
 
 ## 0.1.1 diagnostics
 

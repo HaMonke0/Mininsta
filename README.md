@@ -1,6 +1,19 @@
 # Mininsta
 
-MinInsta is a local Android APK patcher for reducing distractions while preserving social features. The Kotlin engine supports the project fixture and six experimental Reels modules for one reviewed Instagram 459.1.0.56.68 base. See [compatibility and device evidence](docs/compatibility.md).
+MinInsta is a local Android APK patcher for reducing distractions while preserving social features. The Kotlin engine supports the project fixture. It offers four Home patches and six Reels modules for one reviewed Instagram 459.1.0.56.68 base. All Instagram patches are experimental. See [compatibility and device evidence](docs/compatibility.md).
+
+## Following-only Home in v0.3.0-alpha
+
+Use `following-only` to open Instagram's native Following timeline on Home, including when restoring the main feed selection. It leaves the feed parser intact. Three optional filters work independently, with or without Following. Each applies only to newly parsed Home responses on the reviewed Android build.
+
+```powershell
+# After building the CLI and setting $archive as below
+& $cli patch $archive --enable following-only --dry-run
+& $cli patch $archive --enable following-only --enable remove-suggested-posts --enable remove-suggested-accounts --enable remove-suggested-reels --output MinInsta-459-following
+& $cli verify MinInsta-459-following
+```
+
+Add `--enable remove-reels` to hide the tab while keeping intentional playback. Leave `reels-home` off to keep followed accounts' Reels. Neither Reels preset enables the new patches. The [coverage table and device checks](docs/compatibility.md) describe cached content, alternate Home configurations and unverified behavior.
 
 ## Instagram APKM
 

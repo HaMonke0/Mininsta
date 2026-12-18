@@ -11,7 +11,10 @@ internal class InstagramIndex(apk: Apk) {
         require(instagram459.supports(apk)) { "Unreviewed Instagram base" }
         val anchors = setOf("clips_viewer_clips_tab", "launchClipsViewer", "launchClipsViewerModal",
             "launchClipsViewerForResult", "launchClipsViewerAsModal", "one_by_two_item", "feed_items",
-            "clips_netego", "XDTMediaDict", "product_type", "account_recs_3up", "CLIPS")
+            "clips_netego", "XDTMediaDict", "product_type", "account_recs_3up", "CLIPS",
+            "feed_recs_hide_reasons", "recommended_in_feed_recs", "feed_timeline_following",
+            "main_feed_feed_switcher_feed_type", "MainFeedFragment.onCreate", "last_selected_feed_type",
+            "main_feed_feed_switcher_selected_feed", "pagination_source", "clips_ifu_type")
         apk.scan { name, dex ->
             // Use DEX string tables as a cheap negative filter before decoding code items.
             val strings = dex.stringReferences.map { it.string }.toHashSet()
@@ -27,7 +30,10 @@ internal class InstagramIndex(apk: Apk) {
                     CONFIG in params && method.returnType == "V" -> true
                     tabs && (method.returnType == LIST || params.size == 1 && params.first() == SESSION) -> true
                     method.name == "<clinit>" || method.name == "<init>" ||
-                        method.name == "unsafeParseFromJson" || method.returnType == "V" && params.size in 2..3 ->
+                        method.name == "onCreate" || method.name == "unsafeParseFromJson" ||
+                        params.size == 1 && params.first() == "Landroid/os/Bundle;" ||
+                        params.size == 4 && method.returnType == "Ljava/lang/String;" ||
+                        method.returnType == "V" && params.size in 2..3 ->
                         body.instructions.any { ((it as? ReferenceInstruction)?.reference as? StringReference)?.string in anchors }
                     else -> false
                 }
@@ -36,10 +42,16 @@ internal class InstagramIndex(apk: Apk) {
         }
     }
 
-    fun plan(parts: List<ReelsPart>): Rewrite {
+    fun plan(parts: List<InstagramPatch>): Rewrite {
         require(parts.isNotEmpty())
         val edits = Rewrite()
-        for (part in parts) part.stage(candidates, edits)
+        check(parts.distinct().size == parts.size) { "Duplicate module" }
+        val filters = parts.filterIsInstance<HomePart>().toSet() - HomePart.FOLLOWING
+        val allClips = ReelsPart.HOME in parts
+        if (HomePart.FOLLOWING in parts) following(candidates, edits)
+        // One guard owns the parser even when multiple selections share it.
+        if (allClips || filters.isNotEmpty()) homeFeed(candidates, edits, allClips, filters)
+        for (part in parts.filterIsInstance<ReelsPart>()) part.stage?.invoke(candidates, edits)
         return edits
     }
 }

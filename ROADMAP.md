@@ -8,6 +8,7 @@
 6. 0.1.0 Inspect owner-supplied Instagram builds before implementing navigation, viewer, filtering and scrolling changes. Test social regressions.
 7. 0.1.1 Stabilize the Android build. Reproduce the Explore crash, isolate each Reels change, and verify in-place updates with the original development key.
 8. Modular Reels patches. Expose a catalog and a shared selection validator. Keep a tab-only personal preset and a separate experimental blocking preset. Verify selected methods locally and validate Android behavior when the phone is available.
+9. 0.3.0-alpha Default Home to native Following and offer separate removal of suggested posts, accounts and Reels. Validate launch, restored selection and social features on Android.
 
 ## Status on 2026-12-18
 
@@ -21,4 +22,6 @@ The current personal preset changes two navigation list methods only. Startup, v
 
 The eventual graphical patcher should render the [catalog](docs/architecture.md), show dependencies, conflicts and experimental status, and submit selected IDs to the same validation path. GUI implementation remains deferred.
 
-Keep Following-only feed work deferred until Reels removal is stable. Package renaming, cloning and side-by-side installation are deferred to 1.0.0. Stay on Android through Reels removal.
+The 0.3.0-alpha Home patches target the reviewed 459 base. Local DEX and package checks are separate from device acceptance. Next, exercise Following by itself after force-stop and process restoration, then each optional filter, then the combined selection with tab removal. Check Stories, messages, followed media, shared Reels, refresh, pagination and empty responses. Record UI variants and failures in the [progress log](docs/progress.md).
+
+Package renaming, cloning and side-by-side installation are deferred to 1.0.0. Stay on Android through Reels removal.

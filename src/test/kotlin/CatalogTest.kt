@@ -46,7 +46,7 @@ class CatalogTest {
         assertTrue(instagram459.supports(apk))
         for (bad in listOf(apk.copy(hash = "unknown"), apk.copy(pkg = "other"),
             apk.copy(metadata = apk.metadata.replace("386514750", "386514751")), apk.copy(dex = apk.dex.drop(1)))) {
-            for (part in ReelsPart.entries) {
+            for (part in ReelsPart.entries + HomePart.entries) {
                 assertFailsWith<IllegalArgumentException> { PatchCatalog.prepare(bad, listOf(part.id)) }
             }
         }

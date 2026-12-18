@@ -13,7 +13,9 @@ Use --verbose with inspect to enumerate resources and native libraries.
 Use --json for line-delimited JSON diagnostics.
 Example: mininsta patch input.apk --enable fixture-label --output patched.apk
 For Instagram 459.1 use the original .apkm and specify a new output directory.
---enable remove-reels hides only the dedicated tab. --enable block-reels selects all six modules.
+--enable remove-reels hides only the dedicated tab. --enable block-reels selects all six Reels modules.
+--enable following-only defaults Home to Following. Optional Home filters:
+--enable remove-suggested-posts --enable remove-suggested-accounts --enable remove-suggested-reels
 Combine individual IDs with repeated --enable, e.g. --enable reels-navigation --enable reels-startup.
 Legacy exact selection: --enable remove-reels --reels navigation,startup,viewer,home,explore,paging""")
         return
@@ -114,4 +116,3 @@ fun main(args: Array<String>) {
     } else println("Elapsed $elapsed ms")
     if (status != 0) exitProcess(status)
 }
-
